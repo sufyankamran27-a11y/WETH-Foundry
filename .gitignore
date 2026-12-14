@@ -1,0 +1,12 @@
+# Foundry build artifacts and local chain deployment files
+out/
+cache/
+broadcast/
+
+# Local environment files and credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.keystore
