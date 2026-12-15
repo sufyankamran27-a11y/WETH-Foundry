@@ -1,91 +1,156 @@
-# Wrapped Ether (WETH)
+# WETH — Wrapped Ether
 
-A minimal, fully backed ERC-20 wrapper for Ether, built with Solidity, Foundry, and OpenZeppelin Contracts 5.7.0. Depositing `x` wei mints exactly `x` WETH base units; withdrawing `x` burns exactly `x` WETH base units and returns `x` wei. The token uses 18 decimals through OpenZeppelin's ERC20 implementation.
+A 1:1 Ether wrapper built with Solidity, Foundry, and OpenZeppelin Contracts. Users deposit ETH to mint the same amount of WETH and burn WETH to withdraw the same amount of ETH. The deployed Sepolia contract and its verified source are linked below.
 
-## Project structure
+## Overview
+
+| Item | Details |
+| --- | --- |
+| Token name | Wrapped Ether |
+| Symbol | WETH |
+| Decimals | 18 |
+| Solidity | 0.8.24 |
+| Framework | Foundry |
+| OpenZeppelin Contracts | 5.7.0 |
+| Network | Ethereum Sepolia testnet |
+| Chain ID | 11155111 |
+
+The contract wraps ETH by wei: depositing `1 ether` mints `1 ether` WETH (one token with 18 decimals). Burning WETH through `withdraw` returns the corresponding amount of ETH.
+
+## Features
+
+- `deposit()` accepts ETH and mints the exact same amount of WETH to the caller.
+- `receive()` supports deposits by sending ETH directly to the contract.
+- `withdraw(uint256 amount)` burns the caller's WETH and returns the same amount of ETH; partial withdrawals are supported.
+- OpenZeppelin `ERC20` provides standard token accounting and transfer behavior.
+- OpenZeppelin `ReentrancyGuard` protects the deposit and withdrawal entry points.
+- `Deposit` and `Withdrawal` events record the account and amount.
+- Zero-value deposits and zero-amount withdrawals revert with `ZeroAmount`.
+- Insufficient token balances are rejected by ERC20 burn accounting. If the ETH transfer fails, `ETHTransferFailed` reverts the entire withdrawal, including the burn.
+
+## Technologies
+
+- Solidity 0.8.24
+- Foundry (`forge`, `anvil`, and `cast`)
+- OpenZeppelin Contracts 5.7.0
+- forge-std
+- Sepolia and Etherscan
+
+The OpenZeppelin and forge-std sources needed by this project are included under `lib/`.
+
+## Project Structure
 
 ```text
-src/WETH.sol          WETH token and deposit/withdraw logic
-test/WETH.t.sol        Foundry unit and reentrancy tests
-script/Deploy.s.sol    Local Anvil and Sepolia deployment script
-lib/                   OpenZeppelin Contracts and forge-std
-foundry.toml           Solidity, remappings, and Sepolia RPC configuration
+src/WETH.sol          WETH ERC20 contract
+test/WETH.t.sol       Foundry unit and reentrancy tests
+script/Deploy.s.sol    Foundry deployment script
+lib/                   OpenZeppelin Contracts and forge-std dependencies
+foundry.toml           Compiler, optimizer, remappings, RPC, and verifier settings
 .env.example           Environment variable template
+.gitignore             Excludes secrets and generated Foundry files
 ```
 
-## Requirements and setup
+## Installation
 
-Install [Foundry](https://book.getfoundry.sh/getting-started/installation), then from this directory run:
+Install [Foundry](https://book.getfoundry.sh/getting-started/installation), clone the repository, and enter the project directory:
+
+```sh
+git clone https://github.com/sufyankamran27-a11y/WETH-Foundry.git
+cd WETH-Foundry
+```
+
+The dependencies used by the project are vendored in `lib/`, so no dependency installation step is required. Build the contracts with:
 
 ```sh
 forge build
+```
+
+## Testing
+
+Run the Foundry test suite:
+
+```sh
 forge test -vv
 ```
 
-The project includes OpenZeppelin Contracts and forge-std under `lib/`; no dependency installation is needed.
+Reported result: **8 passed, 0 failed**.
 
-## Contract behavior
+The eight tests are:
 
-- `deposit()` is payable. It mints `msg.value` WETH and emits `Deposit`.
-- Sending ETH directly to the contract invokes `receive()` and deposits it.
-- `withdraw(amount)` burns the caller's WETH, then sends the same amount of ETH and emits `Withdrawal`.
-- Withdrawals can be partial. A failed ETH transfer reverts the burn as part of the same transaction.
-- Zero value deposits and zero amount withdrawals revert with `ZeroAmount`.
-- OpenZeppelin's ERC20 balance checks reject withdrawals exceeding the caller's WETH balance.
-- `ReentrancyGuard` protects both the deposit and withdrawal entry points.
+1. `testDepositMintsOneToOneAndEmitsEvent`
+2. `testFullWithdrawalReturnsExactETH`
+3. `testInsufficientWETHBalanceRevertsWithoutChangingBalances`
+4. `testMultipleDepositsAccumulate`
+5. `testPartialWithdrawalKeepsRemainingBacking`
+6. `testReceiveDepositsETH`
+7. `testWithdrawalReentryIsBlocked`
+8. `testZeroAmountsRevert`
 
-## Tests
+Together they cover deposit minting and events, direct ETH deposits, repeated deposits, full and partial withdrawals, backing balances, insufficient WETH, zero amounts, and a reentrant withdrawal attempt.
 
-The suite covers one-to-one deposits, the `receive()` path, multiple deposits, full and partial withdrawals, insufficient WETH, ETH/WETH backing balances, zero amounts, and a receiver that attempts a nested withdrawal during the ETH payout.
+## Deployment
 
-## Deploy to local Anvil
+### Sepolia deployment record
 
-Start a local node in one terminal:
+The WETH contract is deployed on Ethereum Sepolia (chain ID `11155111`).
 
-```sh
-anvil
-```
+| Field | Value |
+| --- | --- |
+| Contract address | [`0x390214375ECE6955212D7E58565fF6F9C56C32E8`](https://sepolia.etherscan.io/address/0x390214375ECE6955212D7E58565fF6F9C56C32E8) |
+| Deployment transaction | [`0xb10d17f653f33949e09d19c4744bd1e5cc0611cb1111817120617e07f3068e5f`](https://sepolia.etherscan.io/tx/0xb10d17f653f33949e09d19c4744bd1e5cc0611cb1111817120617e07f3068e5f) |
+| Block number | `12336149` |
+| Network | Ethereum Sepolia testnet |
+| Chain ID | `11155111` |
 
-In another terminal, deploy using one of Anvil's displayed development keys:
+### Deploying with Foundry
 
-```sh
-forge script script/Deploy.s.sol:Deploy --rpc-url http://127.0.0.1:8545 --private-key <ANVIL_PRIVATE_KEY> --broadcast
-```
+Copy `.env.example` to `.env` and configure `SEPOLIA_RPC_URL` and `PRIVATE_KEY` with your own Sepolia endpoint and funded test wallet. To verify source with Foundry, also configure `ETHERSCAN_API_KEY`. Keep `.env` private; it is ignored by Git.
 
-`Deploy.s.sol` also supports running without `PRIVATE_KEY` in the environment; Foundry's `--private-key` option supplies the key to the script broadcast context.
-
-## Deploy to Sepolia
-
-Copy the environment template, then set a Sepolia RPC endpoint and a funded test wallet private key. Keep `.env` private and never commit it:
+macOS/Linux:
 
 ```sh
 cp .env.example .env
 ```
 
-PowerShell alternative:
+PowerShell:
 
 ```powershell
 Copy-Item .env.example .env
 ```
 
-Then deploy:
+After configuring `.env`, deploy with:
 
 ```sh
 forge script script/Deploy.s.sol:Deploy --rpc-url sepolia --broadcast
 ```
 
-The deployment address is printed by Foundry and recorded under `broadcast/`. The `.env` file is ignored by git.
-### Sepolia deployment
+Foundry reports the deployment details and writes local broadcast data under `broadcast/`. Do not commit that generated directory.
 
-The WETH contract was deployed to Sepolia (chain ID `11155111`).
+## Contract Details
 
-- Contract: [`0x390214375ECE6955212D7E58565fF6F9C56C32E8`](https://sepolia.etherscan.io/address/0x390214375ECE6955212D7E58565fF6F9C56C32E8)
-- Deployment transaction: [`0xb10d17f653f33949e09d19c4744bd1e5cc0611cb1111817120617e07f3068e5f`](https://sepolia.etherscan.io/tx/0xb10d17f653f33949e09d19c4744bd1e5cc0611cb1111817120617e07f3068e5f)
-- Etherscan source verification: pending (requires `ETHERSCAN_API_KEY` in local `.env`)
-To verify the deployed source with Foundry, add a valid Etherscan API key as `ETHERSCAN_API_KEY` in the ignored local `.env`, then run:
+- `deposit()` is payable, rejects `msg.value == 0`, mints `msg.value` WETH, and emits `Deposit(msg.sender, msg.value)`.
+- `receive()` forwards a plain ETH transfer through the deposit path.
+- `withdraw(amount)` rejects zero, burns `amount` WETH before sending `amount` wei to the caller, and emits `Withdrawal` after a successful transfer.
+- A failed ETH send reverts with `ETHTransferFailed`; transaction rollback restores the burned WETH.
+- The contract inherits OpenZeppelin ERC20 and ReentrancyGuard. ERC20 uses 18 decimals by default.
+
+## Etherscan and Sourcify Verification
+
+**Etherscan: Successfully Verified — Exact Match.** The verified source corresponds to Solidity v0.8.24 with optimization enabled for 200 runs and EVM version Cancun. **Sourcify: Successfully Verified.**
+
+[View the verified WETH contract on Sepolia Etherscan](https://sepolia.etherscan.io/address/0x390214375ECE6955212D7E58565fF6F9C56C32E8#code)
+
+To submit or repeat verification with Foundry, ensure `ETHERSCAN_API_KEY` is configured in your ignored local `.env`, then run:
 
 ```sh
 forge verify-contract 0x390214375ECE6955212D7E58565fF6F9C56C32E8 src/WETH.sol:WETH --chain sepolia --watch
 ```
 
-Foundry uses Solidity 0.8.24 and optimizer settings from `foundry.toml`; verification requires the deployed bytecode to have been built with those same settings.
+No API key or private key belongs in this README or in version control.
+
+## GitHub
+
+- Repository: [sufyankamran27-a11y/WETH-Foundry](https://github.com/sufyankamran27-a11y/WETH-Foundry)
+- Branch: `main`
+
+Only the deployment and source-verification details above are recorded here; this README does not claim that anyone deposited or withdrew ETH on Sepolia.
